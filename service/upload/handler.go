@@ -429,6 +429,7 @@ func OpenUpload(c *server.Context) error {
 		Name:        fileRecord.Name,
 		Mime:        fileRecord.Mime,
 		Range:       strings.TrimSpace(raw.Get("Range")),
+		Download:    raw.Query("download") == "1",
 	})
 	if err != nil {
 		if statusCode, header, ok := uploadprovider.ResolveOpenError(err); ok {
@@ -450,6 +451,9 @@ func OpenUpload(c *server.Context) error {
 			return sendUploadStream(raw, target)
 		}
 		return c.Error("文件不存在")
+	}
+	if disposition := target.Header.Get("Content-Disposition"); disposition != "" {
+		raw.Set("Content-Disposition", disposition)
 	}
 	return raw.SendFile(strings.TrimSpace(target.LocalPath))
 }

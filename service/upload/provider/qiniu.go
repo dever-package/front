@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -245,6 +246,25 @@ func (qiniuDriver) ResolveOpen(_ context.Context, file File) (*OpenTarget, error
 	return &OpenTarget{
 		Redirect: JoinPublicURL(domain, ResolveFileProviderKey(file)),
 	}, nil
+}
+
+func (driver qiniuDriver) ResolveOpenWithResult(ctx context.Context, input OpenInput) (*OpenResult, error) {
+	target, err := driver.ResolveOpen(ctx, input.File)
+	if err != nil {
+		return nil, err
+	}
+	redirect := target.Redirect
+	if input.Download {
+		parsed, err := url.Parse(redirect)
+		if err != nil {
+			return nil, fmt.Errorf("七牛云访问地址无效: %w", err)
+		}
+		query := parsed.Query()
+		query.Set("attname", openFileName(input.Name))
+		parsed.RawQuery = query.Encode()
+		redirect = parsed.String()
+	}
+	return &OpenResult{Redirect: redirect}, nil
 }
 
 func (qiniuDriver) ResolvePublicURL(file File) string {

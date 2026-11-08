@@ -80,6 +80,7 @@ type OpenInput struct {
 	Name        string
 	Mime        string
 	Range       string
+	Download    bool
 }
 
 type OpenResult struct {
@@ -205,20 +206,20 @@ func Open(ctx context.Context, driver Driver, input OpenInput) (*OpenResult, err
 			}
 			return nil, err
 		}
-		return normalizeStreamOpenResult(result, input), nil
+		return normalizeOpenResult(result, input), nil
 	}
 	target, err := driver.ResolveOpen(ctx, input.File)
 	if err != nil || target == nil {
 		return nil, err
 	}
-	return &OpenResult{
+	return normalizeOpenResult(&OpenResult{
 		LocalPath: target.LocalPath,
 		Redirect:  target.Redirect,
-	}, nil
+	}, input), nil
 }
 
-func normalizeStreamOpenResult(result *OpenResult, input OpenInput) *OpenResult {
-	if result == nil || result.Stream == nil {
+func normalizeOpenResult(result *OpenResult, input OpenInput) *OpenResult {
+	if result == nil || (result.Stream == nil && (result.LocalPath == "" || !input.Download)) {
 		return result
 	}
 	if result.Header == nil {
@@ -230,7 +231,11 @@ func normalizeStreamOpenResult(result *OpenResult, input OpenInput) *OpenResult 
 		}
 	}
 	if fileName := openFileName(input.Name); fileName != "" {
-		result.Header.Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{
+		disposition := "inline"
+		if input.Download {
+			disposition = "attachment"
+		}
+		result.Header.Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{
 			"filename": fileName,
 		}))
 	}
